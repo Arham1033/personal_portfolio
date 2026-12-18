@@ -2,22 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import useAdmin from "@/hooks/useAdmin";
 
 export default function ProtectedRoute({ children }) {
   const router = useRouter();
-  const [checking, setChecking] = useState(true);
+  const [hasUser, setHasUser] = useState(null);
+  const { isAdmin, checked } = useAdmin();
 
   useEffect(() => {
-    const user = localStorage.getItem("user");
+    setHasUser(Boolean(localStorage.getItem("user")));
+  }, []);
 
-    if (!user) {
-      router.replace("/login");
-    } else {
-      setChecking(false);
+  useEffect(() => {
+    if (hasUser === null || !checked) return;
+
+    if (!hasUser || !isAdmin) {
+      router.replace("/admin");
     }
-  }, [router]);
+  }, [hasUser, isAdmin, checked, router]);
 
-  if (checking) return null;
+  if (hasUser === null || !checked || !hasUser || !isAdmin) return null;
 
   return children;
 }

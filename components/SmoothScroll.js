@@ -20,21 +20,20 @@ export default function SmoothScroll({ children }) {
 
     rafId = requestAnimationFrame(raf);
 
-    // Recalculate after DOM changes
-    const observer = new MutationObserver(() => {
+    // Recalculate only when the page height actually changes
+    // (instead of on every DOM or attribute change).
+    const observer = new ResizeObserver(() => {
       lenis.resize();
     });
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-    });
+    observer.observe(document.body);
 
-    window.addEventListener("resize", () => lenis.resize());
+    const onResize = () => lenis.resize();
+    window.addEventListener("resize", onResize);
 
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
       cancelAnimationFrame(rafId);
       lenis.destroy();
     };

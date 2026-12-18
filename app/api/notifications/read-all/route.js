@@ -1,8 +1,12 @@
+import { requireAdmin } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Notification from "@/models/Notification";
 
 export async function PATCH() {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   try {
     await connectDB();
 
@@ -20,4 +24,4 @@ export async function PATCH() {
       { status: 500 }
     );
   }
-}
+}

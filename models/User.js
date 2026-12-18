@@ -20,20 +20,6 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: "/default-avatar.jpg",
   },
-  
-  loginCount: {
-  type: Number,
-  default: 0,
-},
-
-lastLogin: {
-  type: Date,
-},
-
-profileViews: {
-  type: Number,
-  default: 0,
-},
 
 },
 

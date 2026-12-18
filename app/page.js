@@ -3,900 +3,790 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import React from "react";
+import useAdmin from "@/hooks/useAdmin";
+import Premium3D from "@/components/Premium3D";
+import { readJson } from "@/lib/safeJson";
 
 export default function Home() {
+ const { isAdmin } = useAdmin();
 const [skillFilter, setSkillFilter] = useState("all");
-  const [skills, setskills] = useState([]);
-  const [showBtn, setshowBtn] = useState(false);
-    const [user, setUser] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [showInput, setshowInput] = useState(false);
-  const [input, setinput] = useState("");
-  const [editIndex, seteditIndex] = useState(null);
-  const [skillCategory, setSkillCategory] = useState("Frontend");
+ const [skills, setskills] = useState([]);
+ const [showBtn, setshowBtn] = useState(false);
+ const [user, setUser] = useState(null);
+ const [showInput, setshowInput] = useState(false);
+ const [input, setinput] = useState("");
+ const [editIndex, seteditIndex] = useState(null);
+ const [skillCategory, setSkillCategory] = useState("Frontend");
+ const [skillOrder, setSkillOrder] = useState("");
  const isDisabled = !input?.trim();
-  const [loading, setLoading] = useState(true);
-  const [projects, setProjects] = useState([]);
-  const [projectFile, setProjectFile] = useState(null);
-  const [skillSearch, setSkillSearch] = useState("");
+ const [loading, setLoading] = useState(true);
+ const [projects, setProjects] = useState([]);
+ const [projectFile, setProjectFile] = useState(null);
+ const [skillSearch, setSkillSearch] = useState("");
 
-  const [editProjectFile, setEditProjectFile] = useState(null);
+ const [editProjectFile, setEditProjectFile] = useState(null);
 const [projectPreview, setProjectPreview] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [activities, setActivities] = useState([]);
-  const [isMobile, setIsMobile] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
+ const [showForm, setShowForm] = useState(false);
+ const [savingProject, setSavingProject] = useState(false);
+ const [activities, setActivities] = useState([]);
+ const [isMobile, setIsMobile] = useState(false);
+ const [categoryFilter, setCategoryFilter] = useState("all");
+ const [searchTerm, setSearchTerm] = useState("");
 
-  const PROJECT_CATEGORIES = [
-  "Web Development",
-  "Mobile App",
-  "AI",
-  "Game Development",
-  "Desktop Application",
-  "UI/UX",
-  "Full Stack",
+ // Project categories live ONLY here in code — there is no categories
+ // collection in MongoDB. To add/rename a category, edit this list in
+ // app/page.js and redeploy.
+ const PROJECT_CATEGORIES = [
+ "Web Development",
+ "AI",
+ "UI/UX",
+ "Full Stack",
 ];
 
-  const [filter, setFilter] = useState("all");
-  const [addForm, setAddForm] = useState({
-  title: "",
-  link: "",
-  description: "",
-  image: "",
-  category: "Web Developement",
-  featured: false,
-  status: "ongoing",
+ const ALL_CATEGORIES = PROJECT_CATEGORIES;
+
+ // Older projects were saved with a misspelled category name.
+ const normalizeCategory = (c) =>
+ c === "Web Developement" ? "Web Development" : c;
+
+ const [filter, setFilter] = useState("all");
+ const [addForm, setAddForm] = useState({
+ title: "",
+ link: "",
+ description: "",
+ image: "",
+ category: "Web Development",
+ featured: false,
+ status: "ongoing",
 });
 
 const [editForm, setEditForm] = useState({
-  title: "",
-  link: "",
-  description: "",
-  image: "",
-  category: "Web Developement",
-  featured: false,
-  status: "ongoing",
+ title: "",
+ link: "",
+ description: "",
+ image: "",
+ category: "Web Development",
+ featured: false,
+ status: "ongoing",
 });
-  const [editingId, setEditingId] = useState(null);
+ const [editingId, setEditingId] = useState(null);
 
-  
-  // Fetch projects
-  useEffect(() => {
-    fetchProjects();
-  }, []);
-  
+ 
+ // Fetch projects
+ useEffect(() => {
+ fetchProjects();
+ }, []);
 
-  useEffect(() => {
-    const stored = localStorage.getItem("user");
-    
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setUser(parsed);
-      
-      fetch(`/api/user/stats/${parsed._id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        setStats(data.user);
-      });
-    }
-  }, []);
-  
-    useEffect(() => {
-    const checkSize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-  
-    checkSize();
-    window.addEventListener("resize", checkSize);
-  
-    return () => window.removeEventListener("resize", checkSize);
-  }, []);
+ useEffect(() => {
+ const stored = localStorage.getItem("user");
+ 
+ if (stored) {
+ const parsed = JSON.parse(stored);
+ setUser(parsed);
 
-  const filteredSkills = skills
-  .filter((skill) => {
-    if (skillFilter === "all") return true;
-    return skill.category === skillFilter;
-  })
-  .filter((skill) =>
-    skill.name.toLowerCase().includes(skillSearch.toLowerCase())
-  );
-  
-  useEffect(() => {
-  const saved = localStorage.getItem("activities");
-  
-  if (saved) {
-    setActivities(JSON.parse(saved));
-  }
+ }
+ }, []);
+ 
+ useEffect(() => {
+ const checkSize = () => {
+ setIsMobile(window.innerWidth < 768);
+ };
+ 
+ checkSize();
+ window.addEventListener("resize", checkSize);
+ 
+ return () => window.removeEventListener("resize", checkSize);
+ }, []);
+
+ const filteredSkills = skills
+ .filter((skill) => {
+ if (skillFilter === "all") return true;
+ return skill.category === skillFilter;
+ })
+ .filter((skill) =>
+ skill.name.toLowerCase().includes(skillSearch.toLowerCase())
+ );
+ 
+ useEffect(() => {
+ const saved = localStorage.getItem("activities");
+ 
+ if (saved) {
+ setActivities(JSON.parse(saved));
+ }
 }, []);
 
 const addActivity = (text) => {
-  const newActivity = {
-    id: Date.now(),
-    text,
-    time: new Date().toLocaleString(),
-  };
+ const newActivity = {
+ id: Date.now(),
+ text,
+ time: new Date().toLocaleString(),
+ };
 
-  setActivities((prev) => {
-    const updated = [newActivity, ...prev].slice(0, 12);
-    localStorage.setItem("activities", JSON.stringify(updated));
-    return updated;
-  });
+ setActivities((prev) => {
+ const updated = [newActivity, ...prev].slice(0, 12);
+ localStorage.setItem("activities", JSON.stringify(updated));
+ return updated;
+ });
 };
 
 const handleProjectFile = (e) => {
-  const selected = e.target.files[0];
-  if (!selected) return;
-  
-  setProjectFile(selected);
+ const selected = e.target.files[0];
+ if (!selected) return;
+ 
+ setProjectFile(selected);
 
-  const reader = new FileReader();
-  
-  reader.onloadend = () => {
-    setProjectPreview(reader.result);
-    
-    setAddForm((prev) => ({
-      ...prev,
-      image: reader.result,
-    }));
-  };
+ const reader = new FileReader();
+ 
+ reader.onloadend = () => {
+ setProjectPreview(reader.result);
+ 
+ setAddForm((prev) => ({
+ ...prev,
+ image: reader.result,
+ }));
+ };
 
-  reader.readAsDataURL(selected);
+ reader.readAsDataURL(selected);
 };
-  async function fetchProjects() {
-    const res = await fetch("/api/projects");
-    const data = await res.json();
-    setProjects(data);
-  }
+ async function fetchProjects() {
+ try {
+ const res = await fetch("/api/projects");
+ const data = await readJson(res);
+ setProjects(Array.isArray(data) ? data : []);
+ } catch {
+ setProjects([]);
+ }
+ }
 
 
 
-  // Handle submit
+ // Handle submit
  async function handleAddProject() {
-  if (!addForm.title || !addForm.link || !addForm.description) {
-    alert("All fields required");
+  if (!addForm.title.trim() || !addForm.link.trim() || !addForm.description.trim()) {
+    toast.error("Enter details first");
     return;
   }
-  
+  if (savingProject) return;
+  setSavingProject(true);
+  toast("Please wait, adding project...", { duration: 4000 });
   try {
     const res = await fetch("/api/projects", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(addForm),
     });
-    
     if (!res.ok) throw new Error("Failed");
-    
     toast.success("Project Added");
     addActivity(`Project "${addForm.title}" added`);
-    // RESET FORM PROPERLY
-    setAddForm({
-      title: "",
-      link: "",
-      image: "",
-      description: "",
-      featured: false,
-      status: "ongoing",
-    });
-    
-    setShowForm(false);
+    resetProjectAdd();
     fetchProjects();
     localStorage.setItem("portfolio_sync", Date.now());
-
   } catch (err) {
     console.error(err);
-    alert("Error adding project");
+    toast.error("Error adding project");
+  } finally {
+    setSavingProject(false);
   }
 }
 
 useEffect(() => {
-  fetchSkills();
+ fetchSkills();
 }, []);
 
 async function fetchSkills() {
-  try {
-    const res = await fetch("/api/skills");
-    const data = await res.json();
-
-    setskills(data);
-    setLoading(false);
-  } catch (err) {
-    console.error(err);
-  }
+ try {
+ const res = await fetch("/api/skills");
+ const data = await readJson(res);
+ const list = Array.isArray(data) ? data : [];
+ // Smallest order first; skills without an order go last.
+ list.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+ setskills(list);
+ } catch (err) {
+ console.error(err);
+ } finally {
+ setLoading(false);
+ }
 }
 
+// Always start the skill form clean. Without this, editIndex from a
+// previously opened (then cancelled) edit stayed set, so "Add Skill"
+// overwrote that old skill instead of creating a new one.
+const resetSkillForm = () => {
+ seteditIndex(null);
+ setinput("");
+ setSkillCategory("Frontend");
+ setSkillOrder("");
+ setshowInput(false);
+ setshowBtn(false);
+};
+
 const openMenu = () => {
-    setshowInput(true);
-    setshowBtn(true);
-  };
-  
+ resetSkillForm();
+ setshowInput(true);
+ setshowBtn(true);
+ };
+ 
 const addskill = async () => {
-  if (input.trim() === "") return;
+ const name = input.trim();
+ if (name === "") return;
 
-  try {
-    if (editIndex !== null) {
-      await fetch(`/api/skills/${editIndex}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: input,
-          category: skillCategory,
-        }),
-      });
+ const duplicate = skills.some(
+ (s) => s._id !== editIndex && s.name.trim().toLowerCase() === name.toLowerCase()
+ );
+ if (duplicate) {
+ toast.error("Skill already added");
+ return;
+ }
 
-      toast.success("Skill updated");
-      addActivity(`Skill "${input}" updated`);
-      await fetch("/api/notifications", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    message: `Skill "${input}" updated successfully`,
-    type: "info",
-  }),
+ try {
+ if (editIndex !== null) {
+ const res = await fetch(`/api/skills/${editIndex}`, {
+ method: "PUT",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify({
+ name,
+ category: skillCategory,
+ order: Number(skillOrder) || 999,
+ }),
+ });
+
+ if (!res.ok) { const d = await readJson(res); throw new Error(d.message || "Skill update failed"); }
+ toast.success("Skill updated");
+ addActivity(`Skill "${input}" updated`);
+ await fetch("/api/notifications", {
+ method: "POST",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify({
+ message: `Skill "${input}" updated successfully`,
+ type: "info",
+ }),
 });
-    } else {
-      await fetch("/api/skills", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: input,
-          category: skillCategory,
-        }),
-      });
+ } else {
+ const res = await fetch("/api/skills", {
+ method: "POST",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify({
+ name,
+ category: skillCategory,
+ order: Number(skillOrder) || 999,
+ }),
+ });
 
-      toast.success("Skill added");
-      addActivity(`Skill "${input}" added`);
-      await fetch("/api/notifications", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    message: `Skill "${input}" added successfully`,
-    type: "success",
-  }),
+ if (!res.ok) { const d = await readJson(res); throw new Error(d.message || "Skill add failed"); }
+ toast.success("Skill added");
+ addActivity(`Skill "${input}" added`);
+ await fetch("/api/notifications", {
+ method: "POST",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify({
+ message: `Skill "${input}" added successfully`,
+ type: "success",
+ }),
 });
-    }
+ }
 
-    setinput("");
-    setSkillCategory("Frontend");
-    setshowInput(false);
-    setshowBtn(false);
-    seteditIndex(null);
+ resetSkillForm();
 
-    fetchSkills();
+ fetchSkills();
 
-  } catch (err) {
-    console.error(err);
-  }
+ } catch (err) {
+ toast.error(err.message || "Could not save skill");
+ }
 };
 
 const editSkill = (skill) => {
-  seteditIndex(skill._id);
+ seteditIndex(skill._id);
+ setinput(skill.name);
+ setSkillCategory(skill.category);
+ setSkillOrder(skill.order && skill.order !== 999 ? skill.order : "");
+ setshowInput(true);
 
-  setinput(skill.name);
-
-  setSkillCategory(skill.category);
-
-  setshowInput(true);
-
-  setshowBtn(true);
+ setshowBtn(true);
 };
 
 
 const deleteSkill = async (id) => {
-  const confirmDelete = window.confirm(
-    "Are you sure you want to delete this skill?"
-  );
+ const confirmDelete = window.confirm(
+ "Are you sure you want to delete this skill?"
+ );
 
-  if (!confirmDelete) return;
+ if (!confirmDelete) return;
 
-  try {
-    await fetch(`/api/skills/${id}`, {
-      method: "DELETE",
-    });
+ try {
+ await fetch(`/api/skills/${id}`, {
+ method: "DELETE",
+ });
 
-    toast.success("Deleted Successfully");
-    addActivity("Skill deleted");
-    await fetch("/api/notifications", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: "Skill deleted successfully",
-        type: "warning",
-      }),
-    });
-    fetchSkills();
-  } catch (err) {
-    console.error(err);
-  }
+ toast.success("Deleted Successfully");
+ addActivity("Skill deleted");
+ await fetch("/api/notifications", {
+ method: "POST",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify({
+ message: "Skill deleted successfully",
+ type: "warning",
+ }),
+ });
+ fetchSkills();
+ } catch (err) {
+ console.error(err);
+ }
 };
 
 
-  
-  function isValidUrl(string) {
-    try {
-      new URL(string);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  
-  const handleEditProjectFile = (e) => {
-    const selected = e.target.files[0];
-    if (!selected) return;
+ 
+ function isValidUrl(string) {
+ try {
+ new URL(string);
+ return true;
+ } catch {
+ return false;
+ }
+ }
+ 
+ const handleEditProjectFile = (e) => {
+ const selected = e.target.files[0];
+ if (!selected) return;
 
-    setEditProjectFile(selected);
-    
-    const reader = new FileReader();
-    
-  reader.onloadend = () => {
-    setEditForm((prev) => ({
-      ...prev,
-      image: reader.result,
-    }));
-  };
-  
-  reader.readAsDataURL(selected);
+ setEditProjectFile(selected);
+ 
+ const reader = new FileReader();
+ 
+ reader.onloadend = () => {
+ setEditForm((prev) => ({
+ ...prev,
+ image: reader.result,
+ }));
+ };
+ 
+ reader.readAsDataURL(selected);
 };
 
 
 
+
+const emptyProjectForm = {
+ title: "",
+ link: "",
+ description: "",
+ image: "",
+ category: "Web Development",
+ featured: false,
+ status: "ongoing",
+};
+
+const resetProjectEdit = () => {
+ setEditingId(null);
+ setEditProjectFile(null);
+ setEditForm(emptyProjectForm);
+};
+
+const resetProjectAdd = () => {
+ setShowForm(false);
+ setProjectFile(null);
+ setProjectPreview("");
+ setAddForm(emptyProjectForm);
+};
+
+// Opening "Add Project" must never carry a stale editingId/edit form.
+const openAddProject = () => {
+ resetProjectEdit();
+ resetProjectAdd();
+ setShowForm(true);
+};
 
 function handleEdit(project) {
-  setEditingId(project._id);
+ setShowForm(false);
+ setEditingId(project._id);
 
-  setEditForm({
-    title: project.title || "",
-    link: project.link || "",
-    description: project.description || "",
-    image: project.image || "",
-    category: project.category || "Web Development",
-    featured: project.featured ?? false,
-    status: project.status || "ongoing",
-  });
+ setEditForm({
+ title: project.title || "",
+ link: project.link || "",
+ description: project.description || "",
+ image: project.image || "",
+ category: normalizeCategory(project.category) || "Web Development",
+ featured: project.featured ?? false,
+ status: project.status || "ongoing",
+ });
 }
 
 const currentUser =
-  typeof window !== "undefined"
-    ? JSON.parse(localStorage.getItem("user"))
-    : null;
+ typeof window !== "undefined"
+ ? JSON.parse(localStorage.getItem("user"))
+ : null;
 
 
 async function handleUpdateProject() {
-  try {
-    const res = await fetch(`/api/projects/${editingId}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(editForm),
-    });
+ try {
+ const res = await fetch(`/api/projects/${editingId}`, {
+ method: "PUT",
+ headers: {
+ "Content-Type": "application/json",
+ },
+ body: JSON.stringify(editForm),
+ });
 
-    if (!res.ok) throw new Error("Update failed");
-    
-    toast.success("Updated Project");
-    addActivity(`Project "${editForm.title}" updated`);
-    setEditingId(null);
-    
-    setEditForm({
-      title: "",
-      link: "",
-      description: "",
-      image: "",
-      featured: false,
-      status: "ongoing",
-    });
-    
-    fetchProjects();
+ if (!res.ok) throw new Error("Update failed");
+ 
+ toast.success("Updated Project");
+ addActivity(`Project "${editForm.title}" updated`);
+ resetProjectEdit();
+ 
+ fetchProjects();
 
 localStorage.setItem("portfolio_sync", Date.now());
 
-  } catch (err) {
-    console.error(err);
-  }
+ } catch (err) {
+ console.error(err);
+ }
 }
 
 async function handleDelete(id) {
-  const confirmDelete = confirm(
-    "Are you sure you want to delete this project?",
-  );
-  if (confirmDelete){
-    toast.success("Deleted Project")
-    addActivity(`Project deleted`);
-  }
-  if (!confirmDelete) return;
-  
-  try {
-    const res = await fetch(`/api/projects/${id}`, {
-      method: "DELETE",
-    });
-    
-    if (!res.ok) {
-      throw new Error("Delete failed");
-    }
-    
-      fetchProjects();
+ const confirmDelete = confirm(
+ "Are you sure you want to delete this project?",
+ );
+ if (confirmDelete){
+ toast.success("Deleted Project")
+ addActivity(`Project deleted`);
+ }
+ if (!confirmDelete) return;
+ 
+ try {
+ const res = await fetch(`/api/projects/${id}`, {
+ method: "DELETE",
+ });
+ 
+ if (!res.ok) {
+ throw new Error("Delete failed");
+ }
+ 
+ fetchProjects();
 localStorage.setItem("portfolio_sync", Date.now());
-    } catch (error) {
-      console.error(error);
-    }
-  }
-  
-
-  
-
-useEffect(() => {
-  async function fetchStats() {
-    const res = await fetch(`/api/user/stats/${user._id}`);
-    const data = await res.json();
-
-    setStats(data.user);
-  }
-
-  if (user?._id) fetchStats();
-}, [user]);
-
+ } catch (error) {
+ console.error(error);
+ }
+ }
+ 
 
 const filteredProjects = projects
-  .filter((p) =>
-    p.title.toLowerCase().includes(searchTerm.toLowerCase())
-  )
-  .filter((p) => {
-    if (filter === "all") return true;
-    if (filter === "completed") return p.status === "completed";
-    if (filter === "ongoing") return p.status === "ongoing";
-    if (filter === "featured") return p.featured;
-    return true;
-  })
-  .filter((p) => {
-    if (categoryFilter === "all") return true;
-    return p.category === categoryFilter;
-  });
+ .filter((p) =>
+ p.title.toLowerCase().includes(searchTerm.toLowerCase())
+ )
+ .filter((p) => {
+ if (filter === "all") return true;
+ if (filter === "completed") return p.status === "completed";
+ if (filter === "ongoing") return p.status === "ongoing";
+ if (filter === "featured") return p.featured;
+ return true;
+ })
+ .filter((p) => {
+ if (categoryFilter === "all") return true;
+ return normalizeCategory(p.category) === categoryFilter;
+ });
 const sortedProjects = [...filteredProjects];
 
 if (filter === "newest") {
-  sortedProjects.sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-  );
+ sortedProjects.sort(
+ (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+ );
 }
 
 if (filter === "oldest") {
-  sortedProjects.sort(
-    (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
-  );
+ sortedProjects.sort(
+ (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+ );
 }
 
 
-const projectsThisMonth = projects.filter((project) => {
-  const created = new Date(project.createdAt);
-  const now = new Date();
-
-  return (
-    created.getMonth() === now.getMonth() &&
-    created.getFullYear() === now.getFullYear()
-  );
-}).length;
 
 const visibleActivities = activities.slice(
-  0,
-  isMobile ? 6 : 12
+ 0,
+ isMobile ? 6 : 12
 );
 
 if (loading) {
-  return <div className="text-center py-4 bg-indigo-500/50 text-white h-screen">Loading...</div>;
+ return <div className="flex h-screen items-center justify-center bg-ink text-ivory"><p className="index-label">Loading</p></div>;
 }
 
-  return (
-    <>
+ return (
+ <>
 
 
-     <div className="
+ <div className="
 relative
 min-h-screen
 overflow-hidden
-bg-[#030712]
-text-white
+bg-ivory
+text-ink
 flex
+flex-col
 justify-center
 px-2
-md:px-8 xl:pl-0 md:pl-10 pl-10
+md:px-8
 ">
-    <div className="absolute -top-40 -left-32 h-112.5 w-112.5 rounded-full bg-indigo-500/80 blur-[140px]" />
 
-<div className="absolute top-1/3 -right-32 h-125 w-125 rounded-full bg-cyan-500/80 blur-[170px]" />
 
-<div className="absolute top-[40%] -left-32 h-125 w-125 rounded-full bg-blue-500/80 blur-[170px]" />
 
-<div className="absolute bottom-0 left-1/2 h-112.5 w-112.5 -translate-x-1/2 rounded-full bg-purple-500/80 blur-[180px]" />
 
-  <div
-className="relative z-10 w-full max-w-7xl md:py-7 py-4 flex flex-col items-center
-"
+ <div
+className="relative z-10 w-full max-w-7xl mx-auto md:py-10 py-4 flex flex-col"
 >
 
-       <div className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-xl px-4 md:px-8 py-3 md:py-10 text-center shadow-[0_0_60px_rgba(99,102,241,0.15)] relative overflow-hidden">
-<div className="absolute -top-24 left-0 h-56 w-56 rounded-full bg-indigo-500/50 blur-[120px]" />
+<section className="relative w-full border-2 border-ink bg-ink text-ivory hard-shadow-oxblood">
+ <div className="flex items-center justify-between border-b border-ivory/30 px-4 md:px-10 py-3">
+   <p className="index-label text-rosewood-300">Welcome to my portfolio</p>
+   <p className="index-label text-sand hidden sm:block">Pakistan</p>
+ </div>
+ <div className="grid md:grid-cols-12">
+  <div className="md:col-span-7 px-4 md:px-10 pt-10 pb-8 md:py-16 text-left">
+    <p className="index-label text-rosewood-300 mb-5">AI Student × Web Developer</p>
+    <h1 className="font-display font-black uppercase leading-[0.88] text-2xl sm:text-3xl lg:text-6xl wrap-break-word">
+      Muhammad<br /><span className="italic font-light text-rosewood-300">Arham</span>
+    </h1>
+    <p className="mt-6 text-sand md:text-lg max-w-md border-l-4 border-oxblood-500 pl-4">
+      AI student and web developer. Browse the skills I have built and the projects I have shipped.
+    </p>
+    <div className="mt-8 flex flex-wrap gap-3">
+      <a href="#projects" className="index-label bg-oxblood-500 border-2 border-oxblood-500 px-6 py-3 text-ivory transition hover:bg-oxblood-600">View projects ↓</a>
+      <a href="#skills" className="index-label border-2 border-ivory px-6 py-3 text-ivory transition hover:bg-ivory hover:text-ink">My skills</a>
+    </div>
+  </div>
+  <div className="md:col-span-5 relative border-t-2 md:border-t-0 md:border-l-2 border-ivory/30 bg-sand px-2 py-5">
+    <p className="index-label text-oxblood-500 mb-2"> Have fun</p>
+    <Premium3D className="h-80 md:h-110 w-full max-w-md" />
+  </div>
+ </div>
+ <div className="overflow-hidden border-t-2 border-ivory/30 bg-oxblood-500 py-2" aria-hidden="true">
+   <div className="marquee-track index-label text-ivory">
+     {[0,1].map((n) => (
+       <span key={n} className="whitespace-nowrap pr-2">Next.js ✦ React ✦ Node.js ✦ MongoDB ✦ Tailwind CSS ✦ Artificial Intelligence ✦ Full-Stack Development ✦&nbsp;</span>
+     ))}
+   </div>
+ </div>
+</section>
 
-<div className="absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-cyan-500/50 blur-[120px]" />
+<div className="mt-10 md:mt-14 w-full">
+ <div>
 
-      <div className="relative z-10 flex items-center justify-center gap-3">
+ <div className="flex items-baseline gap-4 border-ink pb-3 mb-0"><h2 className="font-display font-black uppercase text-2xl md:text-5xl">At a glance</h2></div>
 
-           <Image
-className="w-8 md:w-12 drop-shadow-[0_0_20px_rgba(99,102,241,.7)]"
-              src="/welcome.svg"
-              alt="Welcome Image"
-              width={50}
-              height={50}
-            />
-           <h1 className="text-2xl md:text-4xl font-extrabold bg-linear-to-r from-indigo-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">Welcome to My Portfolio</h1>
-          </div>
+ <div className="grid grid-cols-2 lg:grid-cols-4 border-2 border-t border-ink bg-paper">
 
-
-      <p className=" text-slate-300 md:text-lg">
-            Explore my skills and projects
-          </p>
-        </div>
-
-
-<div className="mb-4 flex gap-3 md:gap-5 flex-col md:flex-row flex-gap">
-  <div>
-
-  <h2 className="font-bold md:text-2xl text-xl mb-3 text-center mt-3 bg-linear-to-r from-gray-400 via-indigo-300 to-neutral-400 bg-clip-text text-transparent">Statistic cards</h2>
-
-  <div className="grid md:grid-cols-2 gap-3 md:gap-5">
-
-    {/* TOTAL PROJECTS */}
-    <div className="
-group
-rounded-2xl
-border
-items-center
-flex
-gap-2
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-p-4 md:p-6
-transition-all
-duration-300
-hover:-translate-y-2
-hover:border-cyan-400
-hover:shadow-[0_0_35px_rgba(34,211,238,.25)]
-">
-      <p className="text-sm uppercase tracking-widest text-slate-300">
+ {/* TOTAL PROJECTS */}
+ <div className="p-4 md:p-6 border-t-2 lg:border-t-0 border-ink">
+ <p className="index-label text-stone">
 Total Projects
 </p>
-      <div className="font-bold text-white text-lg">
+ <div className="font-display font-black text-5xl md:text-6xl text-oxblood-500 mt-2">
 {projects.length}
 </div>
-    </div>
+ </div>
 
-    {/* FEATURED PROJECTS */}
-    <div className="
-group
-rounded-2xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-p-4 md:p-6
-flex 
-items-center gap-2
-transition-all
-duration-300
-hover:-translate-y-2
-hover:border-cyan-400
-hover:shadow-[0_0_35px_rgba(34,211,238,.25)]
-">
-     <p className="text-sm uppercase tracking-widest text-slate-300">
+ {/* FEATURED PROJECTS */}
+ <div className="p-4 md:p-6 border-t-2 lg:border-t-0 border-ink">
+ <p className="index-label text-stone">
 Featured Projects
 </p>
-      <div className="font-bold text-white text-lg">
-        {projects.filter(p => p.featured).length}
-      </div>
-    </div>
+ <div className="font-display font-black text-5xl md:text-6xl text-oxblood-500 mt-2">
+ {projects.filter(p => p.featured).length}
+ </div>
+ </div>
 
-    {/* SKILLS */}
-    <div className="
-group
-rounded-2xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-p-4 md:p-6
-flex 
-items-center gap-2
-transition-all
-duration-300
-hover:-translate-y-2
-hover:border-cyan-400
-hover:shadow-[0_0_35px_rgba(34,211,238,.25)]
-">
-      <p className="text-sm uppercase tracking-widest text-slate-300">
+ {/* SKILLS */}
+ <div className="p-4 md:p-6 border-t-2 lg:border-t-0 border-ink">
+ <p className="index-label text-stone">
 Skills
 </p>
-      <div className="font-bold text-white text-lg">{skills.length}</div>
-    </div>
+ <div className="font-display font-black text-5xl md:text-6xl text-oxblood-500 mt-2">{skills.length}</div>
+ </div>
 
-    {/* COMPLETED PROJECTS */}
-    <div className="
-group
-rounded-2xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-p-4 md:p-6
-flex 
-items-center gap-2
-transition-all
-duration-300
-hover:-translate-y-2
-hover:border-cyan-400
-hover:shadow-[0_0_35px_rgba(34,211,238,.25)]
-">
-      <p className="text-sm uppercase tracking-widest text-slate-300">
-        Completed Projects
+ {/* COMPLETED PROJECTS */}
+ <div className="p-4 md:p-6 border-t-2 lg:border-t-0 border-ink">
+ <p className="index-label text-stone">
+ Completed Projects
 </p>
-      <div className="font-bold text-white text-lg">
-        {projects.filter(p => p.status === "completed").length}
-      </div>
-    </div>
+ <div className="font-display font-black text-5xl md:text-6xl text-oxblood-500 mt-2">
+ {projects.filter(p => p.status === "completed").length}
+ </div>
+ </div>
 </div>
 
-  </div>
-<div>
+ </div>
+ </div>
+ </div>
 
-    <h1 className="text-center font-bold text-2xl mt-3 bg-linear-to-r from-gray-400 via-indigo-300 to-neutral-400 bg-clip-text text-transparent">User Statics</h1>
- <div
-className="
-md:mt-3 mt-2
-rounded-2xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-p-4 md:p-7
-w-full
-max-w-md
-shadow-[0_0_30px_rgba(99,102,241,.15)]
-"
->
- <span className="text-slate-300 uppercase text-xs tracking-widest">
-Projects This Month:
-</span>
- <span className=" text-slate-300 text-sm ml-2">
-{projectsThisMonth}
-</span>
-
-  <div className="space-y-3 border-t border-white/10 pt-4 text-slate-300 uppercase text-xs tracking-widest">
-<p>Login Count: {stats?.loginCount ?? "Login first"}</p>
-<p>Profile Views: {stats?.profileViews ?? "Login first"}</p>
-  <p>
-    Account Created at:{" "}
-{stats?.createdAt
-  ? new Date(stats.createdAt).toLocaleDateString()
-  : "Not available"}
-  </p>
-</div>
-</div>
-  </div>
-  </div>
-
+{isAdmin && (
 <div
-className="
-w-fit
-rounded-xl md:rounded-3xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-md:p-6 p-2
-my-4 md:my-8
-shadow-[0_0_40px_rgba(99,102,241,.15)]
-"
+className="w-full border-2 border-ink bg-sand md:p-5 p-2 my-5 md:my-12"
 >
-  <h2 className="md:text-3xl text-xl font-bold md:mb-6 mb-4 text-white">Recent Activities</h2>
+ <p className="index-label text-oxblood-500">Admin log</p><h2 className="font-display font-black uppercase md:text-4xl text-2xl md:mb-6 mb-4 text-ink">Recent Activities</h2>
 
-  {visibleActivities.length === 0 ? (
-   <p className="text-slate-300 text-center py-6">No activity yet</p>
-  ) : (
-   <ul className="grid md:grid-cols-3 gap-2 md:gap-5 frid-cols-1">
-      {visibleActivities.map((act) => (
-       <li
+ {visibleActivities.length === 0 ? (
+ <p className="text-stone text-center py-6">No activity yet</p>
+ ) : (
+ <ul className="grid md:grid-cols-3 sm:grid-cols-2 gap-2 md:gap-5 frid-cols-1">
+ {visibleActivities.map((act) => (
+ <li
 key={act.id}
 className="
 group
-xl:w-70
-rounded-2xl
+lg:w-70
+w-50
+rounded-none
 border
-border-white/10
-bg-white/5
-backdrop-blur-lg
-p-3
+border-ink
+bg-paper
+p-2 m:p-3
 transition-all
 duration-300
-hover:-translate-y-2
-hover:border-cyan-400
-hover:shadow-[0_0_30px_rgba(34,211,238,.25)]
+hover:border-rosewood-400
 "
 >
-          <div className="font-semibold text-white truncate">{act.text}</div>
-          <div className="text-sm text-slate-400 mt-2">{act.time}</div>
-        </li>
-      ))}
-    </ul>
-  )}
+ <div className="font-semibold text-ink truncate">{act.text}</div>
+ <div className="text-sm text-stone mt-2">{act.time}</div>
+ </li>
+ ))}
+ </ul>
+ )}
 </div>
+)}
 
-      <div
-className="
-w-fit
-rounded-3xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/10
-to-cyan-400/10
-backdrop-blur-xl
-md:p-8 p-3
-shadow-[0_0_40px_rgba(99,102,241,.15)]
-"
+ <div
+className="w-full border-2 border-ink bg-paper md:p-8 p-4 mt-5 md:mt-12"
 >
-        <h2 className="md:text-3xl text-xl font-bold text-center">Skill section</h2>
+ <div className="flex items-baseline gap-4 border-b-4 border-ink pb-3"><h2 id="skills" className="font-display scroll-mt-24 font-black uppercase md:text-5xl text-3xl">Skills</h2></div>
 <div className="flex flex-col">
 
 <input
-  type="text"
-  placeholder="Search skills..."
-  value={skillSearch}
-  onChange={(e) => setSkillSearch(e.target.value)}
-  className="
+ type="text"
+ placeholder="Search skills..."
+ value={skillSearch}
+ onChange={(e) => setSkillSearch(e.target.value)}
+ className="
 xl:w-130
-rounded-xl
-border
-border-white/10
-bg-white/5
+rounded-none
+border-2
+border-ink
+bg-paper
 px-4
 py-2 md:py-3
 my-4
-text-white
-placeholder:text-slate-500
-focus:border-indigo-400
+text-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 "
 />
 
 <select
-  value={skillFilter}
-  onChange={(e) => setSkillFilter(e.target.value)}
-  className="
-rounded-xl
-border
-border-white/10
-bg-white/5
+ value={skillFilter}
+ onChange={(e) => setSkillFilter(e.target.value)}
+ className="
+rounded-none
+border-2
+border-ink
+bg-paper
 px-4
 w-fit
 py-2 md:py-3
-text-white
-focus:border-indigo-400
+text-ink
+focus:border-oxblood-400
 outline-none
 "
 >
- <option className="bg-[#3d3d3d] text-white" value="all">
-  All Skills
+ <option className="bg-paper text-ink" value="all">
+ All Skills
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Frontend">
-  Frontend
+<option className="bg-paper text-ink" value="Frontend">
+ Frontend
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Backend">
-  Backend
+<option className="bg-paper text-ink" value="Backend">
+ Backend
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Database">
-  Database
+<option className="bg-paper text-ink" value="Database">
+ Database
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Tools">
-  Tools
+<option className="bg-paper text-ink" value="Tools">
+ Tools
 </option>
 </select>
-  </div>
+ </div>
 
-          {filteredSkills.length === 0 ? (
-            <p className="text-slate-300 mb-2 md:mb-4 font-semibold text-center">
-              No skills added yet.
-            </p>
-          ) : (
-            
-           <ul className="grid md:grid-cols-2 gap-2 md:gap-4 mt-3 md:mt-6">
-              {filteredSkills.map((skill) => (
-                
-                <li
+ {filteredSkills.length === 0 ? (
+ <p className="text-stone mb-2 md:mb-4 font-semibold text-center">
+ No skills added yet.
+ </p>
+ ) : (
+ 
+ <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4 mt-4 md:mt-6">
+ {filteredSkills.map((skill) => (
+ 
+ <li
 key={skill._id}
 className="
 group
 flex
-items-center
-justify-between
-rounded-2xl
-border
-border-white/10
-bg-white/5
-backdrop-blur-lg
-md:p-4 p-2
+flex-col
+items-start
+gap-2
+min-w-0
+rounded-none
+border-2
+border-ink
+bg-ivory
+p-4 md:p-5
 transition-all
 duration-300
-hover:-translate-y-1
-hover:border-purple-400
-hover:shadow-[0_0_25px_rgba(168,85,247,.3)]
+
+hover:border-oxblood-400
+
 "
 >
-                  <span className="font-semibold text-white truncate">{skill.name}</span>
-                  <div className="flex gap-1 md:gap-2 items-center">
-                    {/* EDIT */}
-                    <img
-                      src="/pencil.svg"
-                      alt="edit"
-                     className="
-                     w-7
+ <span className="font-display text-xl md:text-2xl font-bold text-ink wrap-break-word">{skill.name}</span><span className="index-label text-oxblood-500">{skill.category}</span>
+ <div className="flex gap-1 md:gap-2 items-center">
+ {isAdmin && (
+ <>
+ {/* EDIT */}
+ <img
+ src="/pencil.svg"
+ alt="Edit skill"
+ className="
+ w-7
 h-7
 p-1
+invert
 cursor-pointer
 opacity-70
 transition-all
 duration-300
 hover:opacity-100
-hover:scale-125
-bg-linear-to-r
-from-indigo-500
-to-cyan-500
+bg-[#B5FBFB] hover:bg-[#B5FBFB]
 rounded-full
-"
-                      onClick={() => editSkill(skill)}
-                      />
-                    {/* DELETE */}
-                    <img
-                      src="/delete.svg"
-                      alt="delete"
-                   className="
+ text-ivory"
+ onClick={() => editSkill(skill)}
+ />
+ {/* DELETE */}
+ <img
+ src="/delete.svg"
+ alt="Delete skill"
+ className="
 w-7
 h-7
 p-1
@@ -905,54 +795,53 @@ opacity-70
 transition-all
 duration-300
 hover:opacity-100
-bg-linear-to-r
-from-indigo-500
-to-cyan-500
+bg-[#B5FBFB] hover:bg-[#B5FBFB]
+invert
 rounded-full
-hover:scale-125
-"
-                      onClick={() => deleteSkill(skill._id)}
-                      />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+ text-ivory"
+ onClick={() => deleteSkill(skill._id)}
+ />
+ </>
+ )}
+ </div>
+ </li>
+ ))}
+ </ul>
+ )}
 
-          <div className="flex gap-2 md:gap-4 my-4">
-            <button
-              onClick={() => {
-                openMenu();
-              }}
-              className="
-rounded-xl
-bg-linear-to-r
-from-indigo-500
-to-cyan-500
+ {isAdmin && (
+ <>
+ <div className="flex gap-2 md:gap-4 my-4">
+ <button
+ onClick={() => {
+ openMenu();
+ }}
+ className="
+rounded-none
+bg-oxblood-500 hover:bg-oxblood-600
 cursor-pointer
 px-4 md:px-6
 py-2 md:py-3
 font-semibold
 transition-all
 duration-300
-hover:scale-105
-hover:shadow-[0_0_30px_rgba(99,102,241,.45)]
-"
-            >
-              Add Skill
-            </button>
-          </div>
 
-          {showInput && (
-            
-          <div
+
+ text-ivory"
+ >
+ Add Skill
+ </button>
+ </div>
+
+ {showInput && (
+ 
+ <div
 className="
 mt-4 md:mt-8
-rounded-2xl
+rounded-none
 border
-border-white/10
-bg-white/5
-backdrop-blur-xl
+border-ink
+bg-paper
 p-1 md:p-2
 flex
 flex-col
@@ -961,806 +850,727 @@ items-center
 gap-2 md:gap-4
 "
 >
-              <input
-                onChange={(e) => setinput(e.target.value)}
-                type="text"
-                value={input}
-                placeholder="Enter new skill"
-             className="
+ <input
+ onChange={(e) => setinput(e.target.value)}
+ type="text"
+ value={input}
+ placeholder="Enter new skill"
+ className="
 flex-1
-rounded-xl
-border
-border-white/10
-bg-white/5
+rounded-none
+border-2
+border-ink
+bg-paper
 px-4
 py-2
-text-white
-placeholder:text-slate-300
+text-ink
+placeholder:text-stone
 outline-none
-focus:border-indigo-400
+focus:border-oxblood-400
 "
-                />
-                <select
-  value={skillCategory}
-  onChange={(e) => setSkillCategory(e.target.value)}
-className="
-rounded-xl
-border
-border-white/10
-bg-white/5
-px-4
-w-fit
-py-2
-text-white
-focus:border-indigo-400
-outline-none
-"
+ />
+
+<div className="flex gap-3">
+
+ <select
+ value={skillCategory}
+ onChange={(e) => setSkillCategory(e.target.value)}
+ className="
+ rounded-none
+ border-2
+ border-ink
+ bg-paper
+ px-4
+ w-fit
+ py-2
+ text-ink
+ focus:border-oxblood-400
+ outline-none
+ "
 >
- <option className="bg-[#3d3d3d] text-white" value="all">
-  All Skills
+ <option className="bg-paper text-ink" value="all">
+ All Skills
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Frontend">
-  Frontend
+<option className="bg-paper text-ink" value="Frontend">
+ Frontend
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Backend">
-  Backend
+<option className="bg-paper text-ink" value="Backend">
+ Backend
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Database">
-  Database
+<option className="bg-paper text-ink" value="Database">
+ Database
 </option>
 
-<option className="bg-[#3d3d3d] text-white" value="Tools">
-  Tools
+<option className="bg-paper text-ink" value="Tools">
+ Tools
 </option>
 </select>
+<label className="flex items-center gap-2 text-sm font-semibold">Order (1 = first)
+<input type="number" min="1" value={skillOrder} onChange={(e) => setSkillOrder(e.target.value)} placeholder="e.g. 10" className="w-24 border-2 border-ink bg-paper px-3 py-2 text-ink outline-none focus:border-oxblood-400" />
+</label>
+  </div>
+
+
 <div className="flex justify-center items-center gap-2">
 
-              <button
-                onClick={() => {
-                  addskill();
-                }}
-                disabled={isDisabled}
-              className={`
-rounded-xl
-px-4 md:px-6
-py-2
-font-semibold
-transition-all
-duration-300
-${
+ <button
+ onClick={() => {
+   addskill();
+  }}
+  disabled={isDisabled}
+  className={`
+    rounded-none
+    px-4 md:px-6
+    py-2
+    font-semibold
+    transition-all
+    duration-300
+    ${
 isDisabled
-? "bg-green-500/60 cursor-not-allowed"
-: "bg-linear-to-r cursor-pointer from-green-500 to-emerald-500 hover:scale-105 hover:shadow-[0_0_25px_rgba(34,197,94,.4)]"
+? "bg-stone text-ivory cursor-not-allowed"
+: "bg-oxblood-500 hover:bg-oxblood-600 text-ivory cursor-pointer"
 }
 `}
-                >
-                Add
-              </button>
+ >
+ {editIndex !== null ? "Update Skill" : "Add Skill"}
+ </button>
 
-               <button
-      onClick={() => {
-    setshowInput(false);
-        setinput("");
-        setSkillCategory("Frontend"); // optional: reset category
-      }}
-      className="cursor-pointer hover:scale-110 transition duration-300"
-    >
-      <img
-        src="/back.svg"
-        alt="Cancel"
-     className="w-7 h-7 cursor-pointer transition-all duration-300 hover:scale-110 invert"
-      />
-    </button>
-          </div>
+ <button
+ onClick={resetSkillForm}
+ className="cursor-pointer transition duration-300"
+ >
+ <img
+ src="/back.svg"
+ alt="Cancel"
+ className="w-7 h-7 cursor-pointer transition-all duration-300 "
+ />
+ </button>
+ </div>
 
-            </div>
-          )}
-        </div>
+ </div>
+ )}
+ </>
+ )}
+ </div>
 
 
-       <div
-className="
-xl:w-280
-md:mt-7
-w-fit
-mt-4
-rounded-3xl
-border
-border-white/10
-bg-white/5
-bg-linear-to-br
-from-indigo-500/20
-to-cyan-400/10
-backdrop-blur-xl
-p-2 md:p-4
-shadow-[0_0_50px_rgba(99,102,241,.15)]
-"
+ <div
+className="w-full md:my-12 my-8 border-2 border-ink bg-paper p-4 md:p-8 hard-shadow-oxblood"
 >
-         <h3 className="text-xl md:text-3xl font-bold text-center mb-4 md:mb-8">Project section</h3>
+ <div className="flex items-baseline gap-4 border-b-4 border-ink pb-3 mb-6"><h3 id="projects" className="font-display scroll-mt-24 font-black uppercase text-3xl md:text-5xl">Projects</h3></div>
 
 <div className="flex md:flex-row flex-col gap-2 md:gap-5 mb-4">
-          <input
-  type="text"
-  placeholder="Search projects..."
-  value={searchTerm}
-  onChange={(e) => setSearchTerm(e.target.value)}
-  className="
+ <input
+ type="text"
+ placeholder="Search projects..."
+ value={searchTerm}
+ onChange={(e) => setSearchTerm(e.target.value)}
+ className="
 w-full
 max-w-xl
 mx-auto
-rounded-xl
-border
-border-white/10
-bg-white/5
+rounded-none
+border-2
+border-ink
+bg-paper
 px-4
 py-2 md:py-3
-text-white
-placeholder:text-slate-300
-focus:border-cyan-400
+text-ink
+placeholder:text-stone
+focus:border-rosewood-400
 focus:ring-2
-focus:ring-cyan-500/30
+focus:ring-rosewood-500/30
 outline-none
 "
 />
 
 
 
-  </div>
+ </div>
 
 
 <div className="flex md:flex-row flex-col items-center gap-3 justify-center my-3 md:my-6">
 
-  <div className="font-semibold px-2 py-2 rounded-lg
-border
-hover:scale-105
-transition duration-300
-border-white/10
-bg-white/10
-w-fit
-text-slate-900
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)] bg-linear-to-br from-indigo-400 to-cyan-500">Categories: {PROJECT_CATEGORIES.length}</div>
+ 
 
-<div className="flex md:gap-3 gap-1 ">
+<div className="flex flex-wrap justify-center md:gap-3 gap-2 w-full">
 <select
-  value={filter}
-  onChange={(e) => setFilter(e.target.value)}
-  className=" rounded-lg py-1 md:py-2 md:px-3 px-0 sm:px-1 ml-2
+ value={filter}
+ onChange={(e) => setFilter(e.target.value)}
+ className=" rounded-none py-1 md:py-2 md:px-3 px-0 sm:px-1 ml-2
 border
-border-white/10
-bg-white/10
+border-ink
+bg-ink/10
 transition duration-300
 w-fit cursor-pointer
-text-white
-hover:scale-105
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
+text-ink
+focus:border-oxblood-400
+outline-none "
 >
 
 
-  <option className="bg-[#3d3d3d] text-white" value="all">All Projects</option>
-  <option className="bg-[#3d3d3d] text-white" value="completed">Completed</option>
-  <option className="bg-[#3d3d3d] text-white" value="ongoing">Ongoing</option>
-  <option className="bg-[#3d3d3d] text-white" value="featured">Featured</option>
-  <option className="bg-[#3d3d3d] text-white" value="newest">Newest First</option>
-<option className="bg-[#3d3d3d] text-white" value="oldest">Oldest First</option>
+ <option className="bg-paper text-ink" value="all">All Projects</option>
+ <option className="bg-paper text-ink" value="completed">Completed</option>
+ <option className="bg-paper text-ink" value="featured">Featured</option>
+ <option className="bg-paper text-ink" value="ongoing">Ongoing</option>
+<option className="bg-paper text-ink" value="oldest">Oldest First</option>
 </select>
 
 
 <select 
-  value={categoryFilter}
-  onChange={(e) => setCategoryFilter(e.target.value)}
-  className="rounded-md md:p-2 sm:p-1 md:w-fit w-30 opacity-90 transition-all
+ value={categoryFilter}
+ onChange={(e) => setCategoryFilter(e.target.value)}
+ className="rounded-none md:p-2 sm:p-1 md:w-fit w-30 opacity-90 transition-all
 duration-300
 border
-border-white/10
-bg-white/10
+border-ink
+bg-ink/10
 px-0 md:px-2
-hover:scale-105
 cursor-pointer
 py-2
-text-white
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
+text-ink
+focus:border-oxblood-400
+outline-none "
 >
-  <option className="bg-[#3d3d3d] text-white" value="all">All Categories</option>
+ <option className="bg-paper text-ink" value="all">All Categories</option>
 
-   {PROJECT_CATEGORIES.map((cat) => (
-  <option key={cat} value={cat} className="bg-[#333] text-white">
-    {cat}
-  </option>
+ {ALL_CATEGORIES.map((cat) => (
+ <option key={cat} value={cat} className="bg-paper text-ink">
+ {cat}
+ </option>
 ))}
 </select>
-    </div>
+ </div>
 
-<button
-  onClick={() => window.open("/preview", "_blank")}
-  className=" text-slate-900 px-4 py-2 rounded cursor-pointer transition duration-300 hover:scale-105
-active:scale-95 border
-font-semibold
-border-white/10
-bg-white/10
-w-fit
-focus:border-indigo-400
-hover:shadow-[0_0_30px_rgba(99,102,241,.45)]
-outline-none
-bg-linear-to-br from-indigo-400 to-cyan-500"
->
-  Preview Portfolio
-</button>
 
-  </div>
-          <div className="grid md:grid-cols-3 sm:grid-col-2 grid-col-1 md:gap-4 gap-2 md:w-auto mx-4 md:mx-5 my-4">
-            {sortedProjects.length === 0 ? (
-              <div className="text-slate-300 text-center">No Projects Found.</div>
-            ) : (
-              sortedProjects.map((p) => (
-                <React.Fragment key={p._id}>
 
-          <div
+ </div>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 my-6">
+ {sortedProjects.length === 0 ? (
+ <div className="text-stone text-center">No Projects Found.</div>
+ ) : (
+ sortedProjects.map((p, projectIndex) => (
+ <React.Fragment key={p._id}>
+
+ <div
 className="
 group
 relative
+min-w-0
 overflow-hidden
-rounded-3xl
-border
-border-white/10
-bg-linear-to-br
-from-white/5
-to-white/2
-backdrop-blur-xl
+rounded-none
+border-2
+border-ink
+bg-ivory
+from-ink/5
+to-ink/2
 p-2 md:p-3
 transition-all
 duration-500
-hover:-translate-y-3
-hover:border-cyan-400
-hover:shadow-[0_0_45px_rgba(34,211,238,.25)]
+hover:border-rosewood-400
 "
 >
-                  {p.image ? (
-                    <img
-                    src={p.image}
-                    alt={p.title}
-                   className="
+ {p.image ? (
+ <img
+ src={p.image}
+ alt={p.title}
+ className="
 w-full
-h-52
+aspect-video
 object-cover
-rounded-2xl
+rounded-none
 transition-transform
 duration-500
-group-hover:scale-105
+group-
 "
-                    onError={(e) => {
-                      e.target.src = "/fallback.png";
-                    }}
-                    />
-                  ) : (
-                    <div className="w-full h-40 flex items-center justify-center bg-indigo-300 rounded-lg mb-4 text-gray-600 font-medium">
-                      No image added
-                    </div>
-                  )}
-               <div className="text-xl md:text-2xl font-bold text-white mt-2 md:mt-4">{p.title}</div>
-                  {isValidUrl(p.link) ? (
-                    <a
-                    href={p.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-cyan-500 hover:underline hover:text-cyan-600 font-bold transition duration-300"
-                    >
-                      (Link)
-                    </a>
-                  ) : (
-                    <span className="text-slate-300 ">(Invalid link)</span>
-                  )}
-               <div className=" text-slate-300 leading-7">
+ onError={(e) => {
+ e.target.src = "/fallback.png";
+ }}
+ />
+ ) : (
+ <div className="w-full h-40 flex items-center justify-center bg-oxblood-300 rounded-none mb-4 text-stone font-medium">
+ No image added
+ </div>
+ )}
+ <p className="index-label text-oxblood-500 mt-4">{normalizeCategory(p.category) || "Project"}</p><div className="font-display text-2xl md:text-3xl font-black uppercase text-ink mt-1 wrap-break-word">{p.title}</div>
+ {isValidUrl(p.link) ? (
+ <a
+ href={p.link}
+ target="_blank"
+ rel="noopener noreferrer"
+ className="text-rosewood-600 hover:underline hover:text-rosewood-700 font-bold transition duration-300"
+ >
+ (Link)
+ </a>
+ ) : (
+ <span className="text-stone ">(Invalid link)</span>
+ )}
+ <div className="text-stone leading-7 wrap-break-word">
 {p.description}
 </div>
-                
-                 <div className="text-sm text-slate-300">
-  Created: {new Date(p.createdAt).toLocaleDateString()}
+ 
+ <div className="text-sm text-stone">
+ Created: {new Date(p.createdAt).toLocaleDateString()}
 </div>
 
-                  <div className="flex gap-2 mt-4">
-                    <button
-                      onClick={() => handleEdit(p)}
-                     className="
-rounded-lg
-bg-linear-to-r
-from-green-500
-to-emerald-500
+ {isAdmin && (
+ <div className="flex gap-2 mt-4">
+ <button
+ onClick={() => handleEdit(p)}
+ className="
+rounded-none
+bg-ink hover:bg-oxblood-600
+border-2 border-ink
+text-ivory
 px-4
 py-2
 cursor-pointer
 font-semibold
 transition-all
 duration-300
-hover:scale-105
+
 active:scale-95
 "
-                      >
-                      Update
-                    </button>
+ >
+ Update
+ </button>
 
-                    <button
-                      onClick={() => handleDelete(p._id)}
-                       className="
-rounded-lg
-bg-linear-to-r
-from-red-500
-to-rose-500
+ <button
+ onClick={() => handleDelete(p._id)}
+ className="
+rounded-none
+bg-oxblood-500 hover:bg-oxblood-600
 px-4
 py-2
 cursor-pointer
 font-semibold
 transition-all
 duration-300
-hover:scale-105
+
 active:scale-95
-"
-                      >
-                      Delete
-                    </button>
+ text-ivory"
+ >
+ Delete
+ </button>
 
-                  </div>
-                  </div>
+ </div>
+ )}
+ </div>
 
-           {editingId === p._id && (
-          <div
+ {editingId === p._id && (
+ <div
 className="
-rounded-2xl
+rounded-none
 border
-border-white/10
-bg-white/5
-backdrop-blur-xl
+border-ink
+bg-paper
 p-1 md:p-3
 "
 >
 
-    <input
-      type="text"
-      placeholder="Title"
-      value={editForm.title}
-      onChange={(e) =>
-        setEditForm({ ...editForm, title: e.target.value })
-      }
-      className="
+ <input
+ type="text"
+ placeholder="Title"
+ value={editForm.title}
+ onChange={(e) =>
+ setEditForm({ ...editForm, title: e.target.value })
+ }
+ className="
 w-full
-rounded-lg
+rounded-none
 border
-bg-white/5
+bg-ink/5
 px-4
 py-2
-border-white/40
-text-white
-placeholder:text-slate-300
-focus:border-indigo-400
+border-ink
+text-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 "
-      />
+ />
 
-    <input
-      type="text"
-      placeholder="Project Link"
-      value={editForm.link}
-      onChange={(e) =>
-        setEditForm({ ...editForm, link: e.target.value })
-      }
-      className="
+ <input
+ type="text"
+ placeholder="Project Link"
+ value={editForm.link}
+ onChange={(e) =>
+ setEditForm({ ...editForm, link: e.target.value })
+ }
+ className="
 w-full
-rounded-lg
+rounded-none
 border
-bg-white/5
+bg-ink/5
 px-4
 py-2
-text-white
-border-white/40
-placeholder:text-slate-300
-focus:border-indigo-400
+text-ink
+border-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 my-2
 "
-    />
+ />
 
-   <div className="flex items-center gap-3 mb-2">
-  <label className="
+ <div className="flex items-center gap-3 mb-2">
+ <label className="
 cursor-pointer
-rounded-lg
-bg-linear-to-r
-from-indigo-500
-to-cyan-500
+rounded-none
+bg-oxblood-500 hover:bg-oxblood-600
 px-3
 py-2
 transition-all
 duration-300
-hover:scale-105
-hover:shadow-[0_0_25px_rgba(99,102,241,.4)]
-">
-    Choose Image
+text-ivory">
+ Choose Image
 
-    <input
-      type="file"
-      accept="image/*"
-      onChange={handleEditProjectFile}
-      className="hidden"
-      />
-  </label>
+ <input
+ type="file"
+ accept="image/*"
+ onChange={handleEditProjectFile}
+ className="hidden"
+ />
+ </label>
 
-  <span className="text-sm">
-     {editProjectFile?.name || "No file selected"}
-  </span>
+ <span className="text-sm">
+ {editProjectFile?.name || "No file selected"}
+ </span>
 </div>
 
 
-    <textarea
-      placeholder="Description"
-      value={editForm.description}
-      onChange={(e) =>
-        setEditForm({ ...editForm, description: e.target.value })
-      }
-     className="
+ <textarea
+ placeholder="Description"
+ value={editForm.description}
+ onChange={(e) =>
+ setEditForm({ ...editForm, description: e.target.value })
+ }
+ className="
 w-full
-rounded-lg
+rounded-none
 border
-bg-white/5
+bg-ink/5
 px-4
 py-2
-text-white
-border-white/40
-placeholder:text-slate-300
-focus:border-indigo-400
+text-ink
+border-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 "
-      />
+ />
 
-     <div className="flex md:flex-row flex-col gap-2 pt-2 pb-3 items-center border
-border-white/10
-bg-white/10 rounded-lg
+ <div className="flex md:flex-row flex-col gap-2 pt-2 pb-3 items-center border
+border-ink
+bg-ink/10 rounded-none
 px-1">
-      <div>Select Category type:</div>
-          <select className="font-semibold border rounded-md py-2 border-white/40
-bg-white/10
+ <div>Select Category type:</div>
+ <select className="font-semibold border rounded-none py-2 border-ink
+bg-ink/10
 transition duration-300
 w-fit cursor-pointer
-text-white
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
-            value={editForm.category}
-            onChange={(e) =>
-              setEditForm({
-                ...editForm,
-                category: e.target.value,
-              })
-            }
-            >
-   {PROJECT_CATEGORIES.map((cat) => (
-    <option key={cat} value={cat} className="bg-[#333] text-white">
-  {cat}
+text-ink
+focus:border-oxblood-400
+outline-none "
+ value={editForm.category}
+ onChange={(e) =>
+ setEditForm({
+ ...editForm,
+ category: e.target.value,
+ })
+ }
+ >
+ {ALL_CATEGORIES.map((cat) => (
+ <option key={cat} value={cat} className="bg-paper text-ink">
+ {cat}
 </option>
 ))}
-          </select>
-            </div>
+ </select>
+ </div>
 
-    {/* FEATURED */}
-    <label className="flex items-center gap-2 my-2">
-      <input
-        type="checkbox"
-        checked={editForm.featured}
-        onChange={(e) =>
-          setEditForm({
-            ...editForm,
-            featured: e.target.checked,
-          })
-        }
-      />
-      Featured Project
-    </label>
+ {/* FEATURED */}
+ <label className="flex items-center gap-2 my-2">
+ <input
+ type="checkbox"
+ checked={editForm.featured}
+ onChange={(e) =>
+ setEditForm({
+ ...editForm,
+ featured: e.target.checked,
+ })
+ }
+ />
+ Featured Project
+ </label>
 
-    {/* STATUS */}
-    <select
-      value={editForm.status}
-      onChange={(e) =>
-        setEditForm({ ...editForm, status: e.target.value })
-      }
-      className="md:w-full w-50 mb-2 border rounded-lg p-2 border-white/40
-bg-white/10
+ {/* STATUS */}
+ <select
+ value={editForm.status}
+ onChange={(e) =>
+ setEditForm({ ...editForm, status: e.target.value })
+ }
+ className="md:w-full w-50 mb-2 border rounded-none p-2 border-ink
+bg-ink/10
 transition duration-300 cursor-pointer
-text-white
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
-      >
-      <option className="bg-[#3d3d3d]  text-white" value="ongoing">Ongoing</option>
-      <option className="bg-[#3d3d3d] text-white" value="completed">Completed</option>
-    </select>
+text-ink
+focus:border-oxblood-400
+outline-none "
+ >
+ <option className="bg-paper text-ink" value="ongoing">Ongoing</option>
+ <option className="bg-paper text-ink" value="completed">Completed</option>
+ </select>
 
-    <button
-      onClick={handleUpdateProject}
-      className="bg-indigo-500 text-white px-4 py-2 rounded hover:scale-105
-active:scale-95 transition duration-300 hover:cursor-pointer font-semibold hover:bg-indigo-600/80"
-      >
-      Update Project
-    </button>
-      <img
-    src="/back.svg"
-    alt="Cancel"
-    className="w-6 h-6 cursor-pointer hover:scale-110 transition duration-300 mt-2 invert"
-    onClick={() => {
-      setEditingId(null);
-      setEditProjectFile(null);
-      setProjectPreview("");
-
-      setEditForm({
-        title: "",
-        link: "",
-        description: "",
-        image: "",
-        category: PROJECT_CATEGORIES[0],
-        featured: false,
-        status: "ongoing",
-      });
-    }}
-  />
-  </div>
+ <button
+ onClick={handleUpdateProject}
+ className="bg-oxblood-500 text-ivory px-4 py-2 rounded-none 
+active:scale-95 transition duration-300 hover:cursor-pointer font-semibold hover:bg-oxblood-600/80"
+ >
+ Update Project
+ </button>
+ <img
+ src="/back.svg"
+ alt="Cancel"
+ className="w-6 h-6 cursor-pointer transition duration-300 mt-2 "
+ onClick={resetProjectEdit}
+ />
+ </div>
 )}
-       </React.Fragment>
-                
-              ))
-            )}
-           
-            
-          </div>
+ </React.Fragment>
+ 
+ ))
+ )}
+ 
+ 
+ </div>
+{isAdmin && (
+<>
 {showForm && (
-  <div
+ <div
 className="
 mt-3 md:mt-4
 md:mx-0 mx-3
-rounded-3xl
+rounded-none
 border
-border-white/10
-bg-white/5
-backdrop-blur-xl
+border-ink
+bg-paper
 p-2 md:p-6
-shadow-[0_0_40px_rgba(99,102,241,.15)]
 "
 >
-    <img
-       src="/back.svg"
-       alt="Cancel"
-       className="invert w-6 h-6 cursor-pointer hover:scale-110 transition duration-300 mb-2"
-       onClick={() => {
-         setShowForm(false);
-   
-         setProjectFile(null);
-         setProjectPreview("");
-   
-         setAddForm({
-           title: "",
-           link: "",
-           description: "",
-           image: "",
-           category: "Web Developement",
-           featured: false,
-           status: "ongoing",
-          });
-       }}
-     />
+ <img
+ src="/back.svg"
+ alt="Cancel"
+ className=" w-6 h-6 cursor-pointer transition duration-300 mb-2"
+ onClick={resetProjectAdd}
+ />
 
-    <input
-      type="text"
-      placeholder="Title"
-      value={addForm.title}
-      onChange={(e) =>
-        setAddForm({ ...addForm, title: e.target.value })
-      }
-     className="
-     w-full
-rounded-xl
-border
-border-white/40
-bg-white/5
+ <input
+ type="text"
+ placeholder="Title"
+ value={addForm.title}
+ onChange={(e) =>
+ setAddForm({ ...addForm, title: e.target.value })
+ }
+ className="
+ w-full
+rounded-none
+border-2
+border-ink
+bg-paper
 px-4
 py-2
-text-white
-placeholder:text-slate-300
-focus:border-indigo-400
+text-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 "
-      />
+ />
 
-    <input
-      type="text"
-      placeholder="Project Link"
-      value={addForm.link}
-      onChange={(e) =>
-        setAddForm({ ...addForm, link: e.target.value })
-      }
-       className="
-       w-full
-       rounded-xl
-       border
-border-white/40
-bg-white/5
+ <input
+ type="text"
+ placeholder="Project Link"
+ value={addForm.link}
+ onChange={(e) =>
+ setAddForm({ ...addForm, link: e.target.value })
+ }
+ className="
+ w-full
+ rounded-none
+ border-2
+border-ink
+bg-paper
 px-4
 py-2
-text-white
-placeholder:text-slate-300
-focus:border-indigo-400
+text-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 my-2
 "
-      />
+ />
 <div className="flex items-center gap-3 mb-2">
-  <label className="
+ <label className="
 cursor-pointer
-rounded-lg
-bg-linear-to-r
-from-indigo-500
-to-cyan-500
+rounded-none
+bg-oxblood-500 hover:bg-oxblood-600
 px-2 md:px-3
 py-2
 transition-all
 duration-300
-hover:scale-105
-hover:shadow-[0_0_25px_rgba(99,102,241,.4)]
-">
-    Choose Image
+text-ivory">
+ Choose Image
 
-    <input
-      type="file"
-      accept="image/*"
-      onChange={handleProjectFile}
-      className="hidden"
-      />
-  </label>
+ <input
+ type="file"
+ accept="image/*"
+ onChange={handleProjectFile}
+ className="hidden"
+ />
+ </label>
 
-  <span className="text-sm">
-    {projectFile?.name || "No file selected"}
-  </span>
+ <span className="text-sm">
+ {projectFile?.name || "No file selected"}
+ </span>
 </div>
 
-    <textarea
-      placeholder="Description"
-      value={addForm.description}
-      onChange={(e) =>
-        setAddForm({ ...addForm, description: e.target.value })
-      }
-        className="
-        w-full
-        rounded-xl
-        border
-border-white/40
-bg-white/5
+ <textarea
+ placeholder="Description"
+ value={addForm.description}
+ onChange={(e) =>
+ setAddForm({ ...addForm, description: e.target.value })
+ }
+ className="
+ w-full
+ rounded-none
+ border-2
+border-ink
+bg-paper
 px-4
 py-2
-text-white
-placeholder:text-slate-300
-focus:border-indigo-400
+text-ink
+placeholder:text-stone
+focus:border-oxblood-400
 focus:ring-2
-focus:ring-indigo-500/30
+focus:ring-oxblood-500/30
 outline-none
 transition
 "
-    />
+ />
 
-    <div className="flex md:flex-row flex-col gap-2 pt-2 pb-3 items-center border
-border-white/10
-bg-white/10 rounded-lg
+ <div className="flex md:flex-row flex-col gap-2 pt-2 pb-3 items-center border
+border-ink
+bg-ink/10 rounded-none
 px-1">
-      <div className="">Select Category type:</div>
-          <select
-  value={addForm.category}
-  onChange={(e) =>
-    setAddForm({ ...addForm, category: e.target.value })
-  }
-  className="font-semibold border rounded-md p-1 md:p-2 border-white/40
-  bg-white/10
-  transition duration-300
-  w-fit cursor-pointer
-  text-white
-  focus:border-indigo-400
-  outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
+ <div className="">Select Category type:</div>
+ <select
+ value={addForm.category}
+ onChange={(e) =>
+ setAddForm({ ...addForm, category: e.target.value })
+ }
+ className="font-semibold border rounded-none p-1 md:p-2 border-ink
+ bg-ink/10
+ transition duration-300
+ w-fit cursor-pointer
+ text-ink
+ focus:border-oxblood-400
+ outline-none "
 >
-   {PROJECT_CATEGORIES.map((cat) => (
-  <option key={cat} value={cat} className="bg-[#333] text-white">
-    {cat}
-  </option>
+ {ALL_CATEGORIES.map((cat) => (
+ <option key={cat} value={cat} className="bg-paper text-ink">
+ {cat}
+ </option>
 ))}
 </select>
-            </div>
+ </div>
 
-    {/* FEATURED */}
-    <label className="flex items-center gap-2 my-2">
-      <input
-        type="checkbox"
-        checked={addForm.featured}
-        onChange={(e) =>
-          setAddForm({
-            ...addForm,
-            featured: e.target.checked,
-          })
-        }
-      />
-      Featured Project
-    </label>
+ {/* FEATURED */}
+ <label className="flex items-center gap-2 my-2">
+ <input
+ type="checkbox"
+ checked={addForm.featured}
+ onChange={(e) =>
+ setAddForm({
+ ...addForm,
+ featured: e.target.checked,
+ })
+ }
+ />
+ Featured Project
+ </label>
 
-    {/* STATUS */}
-    <select
-      value={addForm.status}
-      onChange={(e) =>
-        setAddForm({ ...addForm, status: e.target.value })
-      }
-      className="md:w-full mb-2 border rounded-lg p-2 font-semibold  border-white/40
-bg-white/10
+ {/* STATUS */}
+ <select
+ value={addForm.status}
+ onChange={(e) =>
+ setAddForm({ ...addForm, status: e.target.value })
+ }
+ className="md:w-full mb-2 border rounded-none p-2 font-semibold border-ink
+bg-ink/10
 transition duration-300
 w-fit cursor-pointer
-text-white
-focus:border-indigo-400
-outline-none hover:shadow-[0_0_30px_rgba(99,102,241,.45)]"
-    >
-      <option className="text-white bg-[#333333]" value="ongoing">Ongoing</option>
-      <option className="text-white bg-[#333333]"  value="completed">Completed</option>
-    </select>
+text-ink
+focus:border-oxblood-400
+outline-none "
+ >
+ <option className="text-ink bg-paper" value="ongoing">Ongoing</option>
+ <option className="text-ink bg-paper" value="completed">Completed</option>
+ </select>
 
 <div>
-    <button
-      onClick={handleAddProject}
-      className="bg-indigo-500 text-white px-4 py-2 rounded-lg cursor-pointer hover:bg-indigo-600/80 transition duration-300 hover:scale-105"
-      >
-      Save Project
-    </button>
-        </div>
+ <button onClick={handleAddProject} disabled={savingProject} className="bg-oxblood-500 text-ivory px-4 py-2 rounded-none cursor-pointer hover:bg-oxblood-600/80 transition duration-300 disabled:opacity-60 disabled:cursor-not-allowed">
+  {savingProject ? "Saving... Please wait" : "Save Project"}
+</button>
+ </div>
 
-  </div>
+ </div>
 )}
 
 <div className="flex gap-4 my-4">
 
-          <button
-            onClick={() => {
-              setShowForm(!showForm);
-            }}
-            className="
-            rounded-xl
-            bg-linear-to-r
+ <button
+ onClick={() => {
+ if (showForm) resetProjectAdd();
+ else openAddProject();
+ }}
+ className="
+ rounded-none
 mx-auto
-from-indigo-500
-via-purple-500
-to-cyan-500
 px-4 md:px-6
 py-2 md:py-3
 font-semibold
-text-white
+border-2 border-oxblood-500
+bg-oxblood-500 hover:bg-oxblood-600
+text-ivory
 transition-all
 duration-300
-hover:scale-105
-hover:shadow-[0_0_30px_rgba(99,102,241,.45)]
 active:scale-95
 cursor-pointer"
 >
-            Add Project
-          </button>
-              </div>
+ Add Project
+ </button>
  </div>
-      </div>
-              </div>
+</>
+)}
+ </div>
+ </div>
 
-    </>
-  );
+ </>
+ );
 }

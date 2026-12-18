@@ -1,10 +1,13 @@
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
-import bcrypt from "bcryptjs";
 import Notification from "@/models/Notification";
+import { requireAdmin } from "@/lib/session";
 
 
 export async function PUT(req) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
   try {
     await connectDB();
 
@@ -14,14 +17,19 @@ export async function PUT(req) {
       _id,
       name,
       profileImage,
-      oldPassword,
-      newPassword,
     } = body;
 
     if (!_id) {
       return Response.json(
         { message: "Missing user id" },
         { status: 400 }
+      );
+    }
+
+    if (String(_id) !== auth.session.uid) {
+      return Response.json(
+        { message: "Not authorized" },
+        { status: 403 }
       );
     }
 
@@ -35,34 +43,8 @@ export async function PUT(req) {
     }
 
     user.name = name;
-    user.profileImage = profileImage;
+    if (profileImage) user.profileImage = profileImage;
 
-    // Password change
-    if (newPassword) {
-      if (!oldPassword) {
-        return Response.json(
-          { message: "Enter old password" },
-          { status: 400 }
-        );
-      }
-
-      const isMatch = await bcrypt.compare(
-        oldPassword,
-        user.password
-      );
-
-      if (!isMatch) {
-        return Response.json(
-          { message: "Old password is incorrect" },
-          { status: 400 }
-        );
-      }
-
-      user.password = await bcrypt.hash(
-        newPassword,
-        10
-      );
-    }
 
     await user.save();
 
@@ -78,10 +60,7 @@ export async function PUT(req) {
         name: user.name,
         email: user.email,
         profileImage: user.profileImage,
-            loginCount: user.loginCount,
-  profileViews: user.profileViews,
   createdAt: user.createdAt,
-  lastLogin: user.lastLogin,
       },
     });
 

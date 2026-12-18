@@ -3,12 +3,11 @@
 
 ## Features
 - User Authentication
-- Dashboard with Statistics
 - Profile Management
 - About Section Management
 - Project Management (CRUD)
 - Skills Management (CRUD)
-- Category Management
+- Project categories in code (`PROJECT_CATEGORIES` in `app/page.js`)
 - Contact Management
 - Notification System
 - Activity Tracking
@@ -53,12 +52,30 @@ npm install
 
 Create a `.env` file and add the following:
 
+See `.env.example` for the full list. Required:
+
 ```env
 MONGODB_URI=your_mongodb_connection_string
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
+OWNER_EMAIL=you@example.com
+OWNER_PASSWORD=choose-a-strong-password
+SESSION_SECRET=a-long-random-string-16-plus-characters
 ```
+
+### Admin login (/admin)
+
+- Log in with `OWNER_EMAIL` + `OWNER_PASSWORD` from `.env`. On first login
+  the owner account is created in MongoDB automatically (later logins repair
+  the stored password if `OWNER_PASSWORD` changed).
+- `SESSION_SECRET` is **not** the login password — it only signs the login
+  cookie. Generate one with:
+  `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- Alternative without `OWNER_PASSWORD`: create the account manually with
+  `node --env-file=.env scripts/create-owner.mjs "Your Name" you@example.com "your-password"`
+- On Vercel, add the same variables in Settings → Environment Variables
+  and redeploy after changing them.
 
 ### Start Development Server
 
@@ -75,7 +92,6 @@ http://localhost:3000
 ## Database Design
 ```text
 abouts
-categories
 contacts
 notifications
 projects
@@ -138,10 +154,6 @@ users
 | /api/about/:id           | DELETE | Delete an About section |
 | /api/contact             | GET    | Retrieve contact information |
 | /api/contact             | POST   | Update contact information |
-| /api/categories          | GET    | Retrieve all categories |
-| /api/categories          | POST   | Add a new category |
-| /api/categories/:id      | PUT    | Update a category |
-| /api/categories/:id      | DELETE | Delete a category |
 | /api/notifications       | GET    | Retrieve notifications |
 | /api/notifications       | POST   | Create a notification |
 
@@ -183,3 +195,12 @@ https://github.com/Arham1033/personal_portfolio
 
 ## License
 This project is for educational and portfolio purposes.
+### Editing contact info & categories (admin)
+- Log in at `/admin`, open `/contact`: an "Edit contact info" panel appears.
+  Phone, email, location, YouTube/Instagram/TikTok/GitHub/LinkedIn links and
+  the note are all editable there; the WhatsApp "Call me" link follows the
+  saved phone number automatically.
+- Categories: project categories are NOT stored in MongoDB. They are the
+  `PROJECT_CATEGORIES` list in `app/page.js` — edit that list in code and
+  redeploy to add or rename a category. The project dropdown and category
+  filter both read from it. (The old `categories` collection can be dropped.)

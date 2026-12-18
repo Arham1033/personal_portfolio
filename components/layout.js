@@ -12,18 +12,13 @@ export default function Layout({ children }) {
     <>
         <Navbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
 
-      <div className="layout">
+      <div>
         <Sidebar
   isOpen={sidebarOpen}
   toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
 />
 
-      <main
-  className="content"
-  onClick={() => {
-    if (sidebarOpen) setSidebarOpen(false);
-  }}
->
+      <main className="content">
   {children}
   <Footer />
 </main>

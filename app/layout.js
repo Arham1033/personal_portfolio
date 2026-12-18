@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Fraunces, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Footer from "@/components/Footer";
 import { Toaster } from "react-hot-toast";
@@ -6,51 +6,62 @@ import Layout from "@/components/layout";
 import { ActivityProvider } from "@/context/ActivityContext";
 import SmoothScroll from "@/components/SmoothScroll";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const bodyFont = Archivo({
+ variable: "--font-body",
+ subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const displayFont = Fraunces({
+ variable: "--font-display-face",
+ subsets: ["latin"],
+ style: ["normal", "italic"],
+});
+
+const monoFont = IBM_Plex_Mono({
+ variable: "--font-mono-face",
+ subsets: ["latin"],
+ weight: ["400", "500", "600"],
 });
 
 export const metadata = {
-  title: "Personal Portfolio",
-  description: "My personal portfolio website",
+ title: {
+ default: "Muhammad Arham | Portfolio",
+ template: "%s | Muhammad Arham",
+ },
+ description:
+ "Portfolio of Muhammad Arham, an AI student and web developer. Browse projects, skills and contact details.",
 };
 
 export default function RootLayout({ children }) {
 
-  return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="bg-indigo-500/10 flex flex-col">
-       
-        
-          <ActivityProvider>
+ return (
+ <html
+ lang="en"
+ className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable} h-full antialiased`}
+ >
+ <body className="bg-ivory text-ink flex flex-col">
+ 
+ 
+ <ActivityProvider>
 <SmoothScroll>
-        <Layout>
-          {children}
-          </Layout>
+ <Layout>
+ {children}
+ </Layout>
 </SmoothScroll>
 
-          </ActivityProvider>
+ </ActivityProvider>
 
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            style: {
-              background: "#333",
-              color: "#fff",
-            },
-          }}
-        />
-      
-      </body>
-    </html>
-  );
+ <Toaster
+ position="top-right"
+ toastOptions={{
+ style: {
+ background: "#16140F",
+ color: "#F5F1E8",
+ },
+ }}
+ />
+ 
+ </body>
+ </html>
+ );
 }
